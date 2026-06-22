@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>محاكاة واجهة سناب شات</title>
+    <!-- استيراد أيقونات Google Material Icons -->
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            user-select: none;
+        }
+
+        body, html {
+            height: 100%;
+            background-color: #000;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* حاوية الهاتف الذكي لضمان مظهر التطبيق */
+        .phone-container {
+            width: 100%;
+            max-width: 450px;
+            height: 100%;
+            position: relative;
+            background-color: #111;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* الشاشة الرئيسية (محاكاة الكاميرا) */
+        .camera-screen {
+            flex: 1;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.4), rgba(0,0,0,0) 20%, rgba(0,0,0,0) 80%, rgba(0,0,0,0.6)), 
+                        url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=1964&auto=format&fit=crop') center/cover;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+            transition: all 0.3s ease;
+        }
+
+        /* الشاشات الأخرى المخفية افتراضياً */
+        .app-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: calc(100% - 70px);
+            background-color: #fff;
+            color: #000;
+            display: none;
+            flex-direction: column;
+            padding: 20px;
+            padding-top: 60px;
+            overflow-y: auto;
+        }
+
+        .app-screen.active {
+            display: flex;
+        }
+
+        /* شاشة المحادثات (الدردشة) */
+        #chat-screen { background-color: #fff; }
+        .chat-item {
+            display: flex;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .avatar {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            background-color: #fffc00;
+            margin-left: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #000;
+        }
+        .chat-info { flex: 1; text-align: right; }
+        .chat-name { font-weight: bold; font-size: 1rem; }
+        .chat-msg { color: #888; font-size: 0.85rem; margin-top: 2px; display: flex; align-items: center; gap: 5px; }
+        .status-box { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+        .status-red { background-color: #fffc00; border: 2px solid #ff124f; } /* محاكاة الستريك/الرسائل */
+
+        /* شاشة القصص (Stories) */
+        #stories-screen { background-color: #f7f7f7; }
+        .stories-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 15px;
+        }
+        .story-card {
+            height: 200px;
+            border-radius: 12px;
+            background-size: cover;
+            background-position: center;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .story-overlay {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            background: linear-gradient(transparent, rgba(0,0,0,0.8));
+            padding: 10px;
+            color: white;
+            font-size: 0.9rem;
+            font-weight: bold;
+        }
+
+        /* الهيدر العلوي فوق الكاميرا والشاشات */
+        .top-header {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            right: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .icon-btn {
+            background-color: rgba(0, 0, 0, 0.5);
+            color: #fff;
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            backdrop-filter: blur(5px);
+        }
+
+        .icon-btn.brand {
+            background-color: #fffc00;
+            color: #000;
+        }
+
+        .right-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        /* زر التصوير (الدائرة الكبيرة) */
+        .capture-container {
+            position: absolute;
+            bottom: 90px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 5;
+        }
+
+        .capture-btn {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            border: 6px solid #fff;
+            background-color: transparent;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .capture-btn:active {
+            transform: scale(0.9);
+            background-color: rgba(255, 255, 255, 0.4);
+        }
+
+        /* شريط التنقل السفلي السنابي */
+        .bottom-nav {
+            height: 70px;
+            background-color: #000;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            z-index: 10;
+            border-top: 1px solid #222;
+        }
+
+        .nav-item {
+            color: #666;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            transition: color 0.2s;
+            width: 50px;
+            height: 50px;
+        }
+
+        .nav-item.active {
+            color: #fffc00; /* لون سناب شات الأصفر للأيقونة النشطة */
+        }
+        
+        .nav-item:nth-child(3).active {
+            color: #fff; /* زر الكاميرا الأوسط يضيء بالأبيض */
+        }
+
+        /* شريط البحث المخصص داخل الصفحات */
+        .search-bar {
+            background-color: #f0f0f0;
+            padding: 10px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+
+<div class="phone-container">
+
+    <!-- الهيدر العلوي الثابت -->
+    <div class="top-header">
+        <button class="icon-btn brand"><span class="material-icons">person</span></button>
+        <div style="color: #fff; font-weight: bold; font-size: 1.2rem; id="page-title" class="icon-btn" style="background: none; backdrop-filter: none;">🔍</div>
+        <div class="right-actions" id="camera-tools">
+            <button class="icon-btn"><span class="material-icons">switch_camera</span></button>
+            <button class="icon-btn"><span class="material-icons">flash_on</span></button>
+            <button class="icon-btn"><span class="material-icons">music_note</span></button>
+        </div>
+    </div>
+
+    <!-- 1. شاشة الكاميرا الرئيسية -->
+    <div class="camera-screen" id="camera-screen">
+        <!-- زر التصوير الدائري -->
+        <div class="capture-container" id="capture-container">
+            <button class="capture-btn" onclick="takePhoto()"></button>
+        </div>
+    </div>
+
+    <!-- 2. شاشة المحادثات (Chat) -->
+    <div class="app-screen" id="chat-screen">
+        <div class="search-bar"><span class="material-icons">search</span><span>بحث عن أصدقاء...</span></div>
+        <h2 style="margin-bottom: 15px;">الدردشات</h2>
+        
+        <div class="chat-item">
+            <div class="avatar">أ‌</div>
+            <div class="chat-info">
+                <div class="chat-name">أحمد الرويلي</div>
+                <div class="chat-msg"><span class="status-box status-red"></span> أرسل لك سِناب • دقيقة واحدة</div>
+            </div>
+        </div>
+        <div class="chat-item">
+            <div class="avatar">س‌</div>
+            <div class="chat-info">
+                <div class="chat-name">سارة عبد الله</div>
+                <div class="chat-msg">🔥 456 يوم (ستريك)</div>
+            </div>
+        </div>
+        <div class="chat-item">
+            <div class="avatar">م‌</div>
+            <div class="chat-info">
+                <div class="chat-name">محمد علي</div>
+                <div class="chat-msg">افتتح محادثة جديدة</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. شاشة القصص (Stories / Discover) -->
+    <div class="app-screen" id="stories-screen">
+        <div class="search-bar"><span class="material-icons">search</span><span>اكتشف المزيد...</span></div>
+        <h2 style="margin-bottom: 10px;">قصص الأصدقاء</h2>
+        
+        <div class="stories-grid">
+            <div class="story-card" style="background-image: url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?q=80&w=500');">
+                <div class="story-overlay">قصة خالد 🌊</div>
+            </div>
+            <div class="story-card" style="background-image: url('https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?q=80&w=500');">
+                <div class="story-overlay">رحلة الطبيعة 🌲</div>
+            </div>
+            <div class="story-card" style="background-image: url('https://images.unsplash.com/photo-1513542789411-b6a5d4f31634?q=80&w=500');">
+                <div class="story-overlay">يوميات تقنية 💻</div>
+            </div>
+            <div class="story-card" style="background-image: url('https://images.unsplash.com/photo-1517841905240-472988babdf9?q=80&w=500');">
+                <div class="story-overlay">سناب اليوم ✨</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- شريط التنقل السفلي الخماسي الشهير لسناب شات -->
+    <div class="bottom-nav">
+        <div class="nav-item" onclick="switchTab('map')"><span class="material-icons">room</span></div>
+        <div class="nav-item" onclick="switchTab('chat')"><span class="material-icons">chat_bubble_outline</span></div>
+        <div class="nav-item active" onclick="switchTab('camera')"><span class="material-icons">radio_button_checked</span></div>
+        <div class="nav-item" onclick="switchTab('stories')"><span class="material-icons">group</span></div>
+        <div class="nav-item" onclick="switchTab('spotlight')"><span class="material-icons">play_arrow</span></div>
+    </div>
+
+</div>
+
+<script>
+    function switchTab(tabName) {
+        // إخفاء كل الشاشات الفرعية أولاً
+        document.querySelectorAll('.app-screen').forEach(screen => screen.classList.remove('active'));
+        
+        // إزالة الحالة النشطة (Active) من أزرار الناتبار
+        document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+
+        const cameraTools = document.getElementById('camera-tools');
+        const captureBtn = document.getElementById('capture-container');
+        const topHeader = document.querySelector('.top-header');
+
+        // إعدادات افتراضية للهيدر العلوي
+        topHeader.style.position = "absolute";
+        document.querySelectorAll('.icon-btn').forEach(btn => {
+            if(!btn.classList.contains('brand')) {
+                btn.style.backgroundColor = "rgba(0, 0, 0, 0.5)";
+                btn.style.color = "#fff";
+            }
+        });
+
+        // التبديل بناءً على التاب المختار
+        if (tabName === 'camera') {
+            cameraTools.style.display = 'flex';
+            captureBtn.style.display = 'flex';
+            document.querySelectorAll('.nav-item')[2].classList.add('active');
+        } else {
+            // إخفاء أدوات الكاميرا وزر التصوير في الشاشات الأخرى
+            cameraTools.style.display = 'none';
+            captureBtn.style.display = 'none';
+            
+            // تعديل مظهر الهيدر ليتناسب مع الخلفية البيضاء للشاشات الأخرى
+            topHeader.style.position = "absolute";
+            document.querySelectorAll('.icon-btn').forEach(btn => {
+                if(!btn.classList.contains('brand')) {
+                    btn.style.backgroundColor = "#f0f0f0";
+                    btn.style.color = "#000";
+                }
+            });
+
+            if (tabName === 'chat') {
+                document.getElementById('chat-screen').classList.add('active');
+                document.querySelectorAll('.nav-item')[1].classList.add('active');
+            } else if (tabName === 'stories') {
+                document.getElementById('stories-screen').classList.add('active');
+                document.querySelectorAll('.nav-item')[3].classList.add('active');
+            } else if (tabName === 'map') {
+                alert("تمت محاكاة فتح الخريطة 🗺️");
+                document.querySelectorAll('.nav-item')[0].classList.add('active');
+            } else if (tabName === 'spotlight') {
+                alert("تمت محاكاة فتح منصة الأضواء (Spotlight) 🍿");
+                document.querySelectorAll('.nav-item')[4].classList.add('active');
+            }
+        }
+    }
+
+    function takePhoto() {
+        alert("📸 تم التقاط اللقطة بنجاح! (محاكاة)");
+    }
+</script>
+
+</body>
+</html>
